@@ -21,6 +21,21 @@ visible:
   that case. It's exactly the kind of thing `flag_risk`'s
   "unrecognized pattern is itself a flag" behavior exists to catch, not
   a gap to silently ignore.]
+  [CALIBRATION NOTE: threshold was originally 2000 ohm-m, picked with
+  no regional grounding. Tested against real Bori data (13 stations,
+  see data/real/bori_ves_stations.json) and produced 3 false-positive
+  escalations - the source paper's own Discussion states normal,
+  uncontaminated dry/fractured material in that region reads up to
+  3800 ohm-m. Raised to 5000 with margin above that documented
+  ceiling, not pinned to it exactly (one paper is one data point;
+  matching its ceiling precisely just relocates the same failure mode
+  to the next region with a different natural background). This is
+  still a single global constant standing in for what should be a
+  region-relative comparison - flagging what's anomalous for a given
+  region's own observed background, not a fixed number everywhere.
+  Task 7's region_history is the real fix; this is the honest
+  placeholder until then, and it WILL under-flag genuine hydrocarbon
+  signatures in regions with lower natural background than 5000 ohm-m.]
 - Insufficient aquifer depth: no layer within `max_useful_depth_m`
   shows an aquifer-plausible resistivity/thickness signature.
 
@@ -36,7 +51,7 @@ from ves_agent.tools.interpret_layers import LayerInterpretation
 
 LEACHATE_RESISTIVITY_MAX = 15.0
 SALINE_RESISTIVITY_MAX = 10.0
-HYDROCARBON_RESISTIVITY_MIN = 2000.0
+HYDROCARBON_RESISTIVITY_MIN = 5000.0
 AQUIFER_RESISTIVITY_MIN = 80.0
 AQUIFER_RESISTIVITY_MAX = 1000.0
 NEAR_SURFACE_DEPTH_M = 5.0
