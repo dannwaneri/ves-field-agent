@@ -5,22 +5,54 @@ real published data and which are synthetic stand-ins - the spec this
 project follows treats that distinction as load-bearing (Task 10 exists
 specifically to validate against real data honestly).
 
-## Real, published, and cited
+**Correction (logged, not silently fixed):** an earlier version of this
+file stated Bori and Etche surveys were "confirmed to exist as
+published work." That was not true when written - they had not
+actually been searched for, only asserted. Corrected below after
+actually checking. Also tightening "paywalled" language throughout:
+in every case so far, what actually happened is either (a) a numeric
+table wasn't reachable from a search-result summary, which is not the
+same claim as "paywalled," or (b) one direct fetch attempt failed with
+a DNS/connection error (Ogbogoro), which is "unreachable," not
+confirmed "paywalled" either. None of these sources have been
+confirmed paywalled - full-text access just hasn't been attempted or
+has failed for infrastructure reasons.
+
+## Real, published, and cited (existence + high-level findings verified; numeric tables not yet extracted)
 
 - **Choba, University of Port Harcourt** — curve type (A) and layer
   count/lithology (5: topsoil, coarse sand, clay, gravel, conglomerate)
-  are real published findings. [Interpretation of Resistivity Data in
-  Identifying Potential Aquifer Horizons at Choba Field, University of
-  Port-Harcourt, Rivers State, Nigeria](https://www.journalijar.com/article/54863/interpretation-of-resistivity-data-in-identifying-potential-aquifer-horizons-at-choba-field-university-of-port-harcourt-rivers-state-nigeria/).
-  The exact AB/2-vs-resistivity numeric table was not accessible (paper
-  behind a source we couldn't fetch) - only the classification result.
+  are real published findings, from a search-result summary of
+  [Interpretation of Resistivity Data in Identifying Potential Aquifer
+  Horizons at Choba Field, University of Port-Harcourt, Rivers State,
+  Nigeria](https://www.journalijar.com/article/54863/interpretation-of-resistivity-data-in-identifying-potential-aquifer-horizons-at-choba-field-university-of-port-harcourt-rivers-state-nigeria/).
+  Full paper not fetched; AB/2-vs-resistivity numeric table not seen.
 - **Onitsha dumpsite leachate plume** — the resistivity range used for
   the contamination risk threshold (3.12-8.7 ohm-m in contaminated
   zones, 14.6-44.3 ohm-m in less-affected profiles) is a real reported
-  finding. [2D inversion of electrical resistivity investigation of
-  contaminant plume around a dumpsite near Onitsha expressway,
-  southeastern Nigeria](https://www.nature.com/articles/s41598-021-91019-3)
-  (Scientific Reports, 2021).
+  finding, from a search-result summary of [2D inversion of electrical
+  resistivity investigation of contaminant plume around a dumpsite near
+  Onitsha expressway, southeastern Nigeria](https://www.nature.com/articles/s41598-021-91019-3)
+  (Scientific Reports, 2021 - open access via PMC, **not paywalled**).
+  Full paper not fetched; range is from the search summary, not
+  independently read from source.
+- **Ogbogoro** — real paper confirmed to exist: [Resistivity Survey For
+  Aquifer Delineation Using VES, Ogbogoro LGA, Port Harcourt](https://www.ijesr.org/index.php/ijesr/article/view/592).
+  One direct fetch attempted and failed with a DNS/connection error
+  (site unreachable from here) - not a confirmed paywall, just
+  unreached. No findings extracted yet.
+- **Bori** — real paper confirmed to exist: [Assessment of Aquifer
+  Resistivity, Depth, and Thickness using VES in Parts of Bori
+  Metropolis](https://wjarr.com/sites/default/files/fulltext_pdf/WJARR-2024-3293.pdf)
+  - a direct PDF link, not yet fetched. Worth trying directly; looks
+  more accessible than the ResearchGate-hosted sources above.
+- **Etche** — real paper confirmed to exist, with a real finding from
+  a search-result summary of [Groundwater exploration using vertical
+  electrical sounding techniques in parts of Etche Local Government
+  Area of Rivers State, Nigeria](https://gjeta.com/content/groundwater-exploration-using-vertical-electrical-sounding-techniques-parts-etche-local):
+  resistivity trend 228.7-5872 ohm-m, described as an overall increase,
+  6 layers (silt, fine sand, medium sand, silty sand, fine sand, medium
+  sand). Full paper not fetched; numeric table not seen.
 
 ## Synthetic, calibrated to real characterizations
 
@@ -37,9 +69,11 @@ specifically to validate against real data honestly).
 
 ## Not yet available
 
-Ogbogoro, Bori, and Etche VES surveys are referenced in the original
-spec and confirmed to exist as published work, but their data tables
-weren't reachable during this build. Real transcribed data for these
-(or corrected/expanded Choba data) is a prerequisite for Task 10
-(validation against transcribed datasets) - see that task before
-claiming validation against all four sites named in the spec.
+None of the four sites (Choba, Ogbogoro, Bori, Etche) have their real
+numeric AB/2-vs-resistivity tables in this repo yet - only
+high-level, search-summarized findings for three of them (Choba,
+Etche) and bare confirmation-of-existence for the fourth (Ogbogoro).
+Getting actual transcribed tables (from the source PDFs directly, or
+from you if you have them) is a prerequisite for Task 10 (validation
+against transcribed datasets) - don't claim that task is satisfied by
+anything in this repo as of this commit.
