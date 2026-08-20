@@ -41,11 +41,20 @@ has failed for infrastructure reasons.
   One direct fetch attempted and failed with a DNS/connection error
   (site unreachable from here) - not a confirmed paywall, just
   unreached. No findings extracted yet.
-- **Bori** — real paper confirmed to exist: [Assessment of Aquifer
-  Resistivity, Depth, and Thickness using VES in Parts of Bori
-  Metropolis](https://wjarr.com/sites/default/files/fulltext_pdf/WJARR-2024-3293.pdf)
-  - a direct PDF link, not yet fetched. Worth trying directly; looks
-  more accessible than the ResearchGate-hosted sources above.
+- **Bori** — **fully transcribed, real data**, promoted out of this
+  section. See `data/real/bori_ves_stations.json`: 13 stations, each
+  with the paper's own IPI2Win-inverted layer table (resistivity,
+  thickness, depth per layer, RMS misfit) plus coordinates. This is
+  the paper's *already-inverted* output, not raw field curves - usable
+  to validate curve classification and risk-flagging directly, not our
+  own inversion step. [Assessment of Aquifer Resistivity, Depth, and
+  Thickness using VES in Parts of Bori Metropolis](https://doi.org/10.30574/wjarr.2024.24.2.3293)
+  (CC BY 4.0, World Journal of Advanced Research and Reviews, 2024).
+  One caveat found and documented in the JSON itself: the source paper
+  has two internally inconsistent tables for 2 of its 13 stations
+  (Kenpoly sec school field / BMGS bori field have swapped values
+  between its p.3 and p.7 tables) - resolved using the Figure 2 panel
+  captions as authoritative, flagged in the data file, not hidden.
 - **Etche** — real paper confirmed to exist, with a real finding from
   a search-result summary of [Groundwater exploration using vertical
   electrical sounding techniques in parts of Etche Local Government
