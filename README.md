@@ -11,14 +11,19 @@ contamination sites).
 
 ## Status
 
-Tasks 1-8 implemented and validated. Not yet built: Observability
-wiring (Task 9), and full validation against real transcribed datasets
-for all four named sites (Task 10 - Bori is fully real and validated
-end-to-end; Choba/Onitsha are real published characterizations with
-synthetic curves calibrated to them; Ogbogoro/Etche numeric tables
-still need to be pulled from source. See
+Tasks 1-9 implemented and validated. Not yet done: full validation
+against real transcribed datasets for all four named sites (Task 10 -
+Bori is fully real and validated end-to-end; Choba/Onitsha are real
+published characterizations with synthetic curves calibrated to them;
+Ogbogoro/Etche numeric tables still need to be pulled from source. See
 [docs/data_provenance.md](docs/data_provenance.md) for the exact
 breakdown).
+
+Also not yet done, discovered while building Task 9: neither
+`agentcore launch` (real AWS deployment) nor a live Telegram bot has
+actually been exercised - both need credentials this environment
+doesn't have. Everything up to that boundary is real, tested code;
+past it is "correctly built, not yet proven against the live service."
 
 - **Task 1 - parser** (`tools/parse_readings.py`): CSV -> normalized
   readings, malformed rows rejected individually without failing the
@@ -63,6 +68,17 @@ breakdown).
   launch` deployment needs AWS Bedrock access this environment doesn't
   currently have working (same account/quota issue as the sibling
   perk-pilot project).
+- **Task 9 - observability** (`app.py`, OTEL spans): every decision
+  point (interpretation, risk flags, gate decision, reviewer action)
+  is wrapped in a real OTEL span with structured attributes, verified
+  locally with `opentelemetry`'s in-memory exporter - real spans with
+  real content, just not yet exported to CloudWatch since that needs a
+  live deployment. Closed a real gap found while building this: a
+  reviewer's Approve/Reject tap arrives in a *separate* invocation
+  from the original escalation, so `agent/pending_store.py` now
+  persists the escalated case's interpretation/risk/gate between those
+  two calls - without it there'd be nothing for the reviewer's
+  decision to apply to.
 
 ## Why this needs real computation, not an LLM guessing numbers
 
@@ -96,6 +112,7 @@ python scripts/validate_task5.py      # report drafting outcomes
 python scripts/validate_task6.py      # Telegram message/callback loop
 python scripts/validate_task7.py      # region history / corroboration
 python scripts/validate_task8.py      # multi-station Runtime entrypoint core
+python scripts/validate_task9.py      # OTEL trace content, incl. reviewer callback
 ```
 
 ## Deploying to AgentCore Runtime

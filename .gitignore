@@ -4,4 +4,5 @@ __pycache__/
 *.egg-info/
 src/*.egg-info/
 data/region_history.json
+data/pending_cases.json
 .env

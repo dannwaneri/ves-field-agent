@@ -4,3 +4,4 @@ pygimli>=1.6.0
 numpy
 httpx
 bedrock-agentcore>=1.0.0
+aws-opentelemetry-distro
