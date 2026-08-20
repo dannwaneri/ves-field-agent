@@ -11,13 +11,15 @@ contamination sites).
 
 ## Status
 
-Tasks 1-9 implemented and validated. Not yet done: full validation
-against real transcribed datasets for all four named sites (Task 10 -
-Bori is fully real and validated end-to-end; Choba/Onitsha are real
-published characterizations with synthetic curves calibrated to them;
-Ogbogoro/Etche numeric tables still need to be pulled from source. See
-[docs/data_provenance.md](docs/data_provenance.md) for the exact
-breakdown).
+Tasks 1-9 implemented and validated. Task 10 partially done: Bori (13
+stations) and Etche (8 stations) are fully real, transcribed, and
+validated end-to-end - Etche specifically caught a real classifier bug
+by checking against its own independently-published curve-type labels
+and led to narrowing curve classification's claimed precision (see
+`docs/data_provenance.md`). Choba/Onitsha are real published
+characterizations with synthetic curves calibrated to them, not raw
+transcribed tables. Ogbogoro's paper is confirmed to exist but hasn't
+been reached yet (one fetch attempt failed on DNS).
 
 Also not yet done, discovered while building Task 9: neither
 `agentcore launch` (real AWS deployment) nor a live Telegram bot has
@@ -30,11 +32,16 @@ past it is "correctly built, not yet proven against the live service."
   batch.
 - **Task 2 - interpretation** (`tools/interpret_layers.py`): real
   geoelectric inversion via [pyGIMLi](https://www.pygimli.org/) (not
-  an LLM guess), H/A/K/Q curve classification (extended to n-layer
-  curves, e.g. "HKH" for 5 layers), and **ambiguity-aware confidence**
-  - when the data doesn't statistically support a stable layer count
-  (the real, documented VES equivalence/suppression problem), that
-  ambiguity itself lowers confidence rather than being hidden.
+  an LLM guess). H/A/K/Q curve classification only claims precision
+  where real ground truth showed it's earned: monotonic curves (any
+  layer count) and single-inflection curves (<=4 layers) get a real
+  label; non-monotonic curves beyond 4 layers return "unclassified"
+  rather than an invented multi-letter type - narrowed after testing
+  against 8 real, independently-labeled Etche stations went 1/8
+  matches with the more "complete-looking" version. Also
+  **ambiguity-aware confidence** - when the data doesn't statistically
+  support a stable layer count (the documented VES equivalence
+  problem), that ambiguity lowers confidence rather than being hidden.
 - **Task 3 - risk flagging** (`tools/flag_risk.py`): leachate, saline
   intrusion, hydrocarbon, and insufficient-aquifer-depth signatures.
   An unclassifiable curve or ambiguous layer count is itself flagged.
@@ -108,6 +115,7 @@ pip install -e .
 python scripts/generate_fixtures.py   # regenerate synthetic sample CSVs
 python scripts/validate_pipeline.py   # parse -> interpret -> flag_risk (Tasks 1-3)
 python scripts/validate_bori_real.py  # same, against the real Bori dataset
+python scripts/validate_etche_real.py # same, against real Etche data + its own curve-type labels
 python scripts/validate_task5.py      # report drafting outcomes
 python scripts/validate_task6.py      # Telegram message/callback loop
 python scripts/validate_task7.py      # region history / corroboration
