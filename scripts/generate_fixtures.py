@@ -75,6 +75,18 @@ def main():
         seed=2,
     )
 
+    # A second Onitsha-dumpsite station nearby, for Task 7's region
+    # history / regional corroboration test - similar shallow
+    # contamination signature to the first station.
+    write_ves_csv(
+        DATA_DIR / "onitsha_dumpsite_synthetic_2.csv",
+        station_id="ONI-DUMP-2",
+        region="Onitsha-dumpsite",
+        thk=[1.2, 3.5],
+        res=[7.5, 50.0, 280.0],  # 7.5 ohm-m also sits in the real 3.12-8.7 range
+        seed=4,
+    )
+
     # A clean control case for the same region archetype - no
     # contamination signature, for the risk-flag negative-control test.
     write_ves_csv(

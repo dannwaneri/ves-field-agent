@@ -3,4 +3,5 @@ __pycache__/
 *.pyc
 *.egg-info/
 src/*.egg-info/
+data/region_history.json
 .env

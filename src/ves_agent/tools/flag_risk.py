@@ -68,6 +68,11 @@ class RiskFlag:
 class RiskAssessment:
     station_id: str
     flags: list[RiskFlag] = field(default_factory=list)
+    # visible for observability tracing (Task 7 acceptance criterion 3):
+    # how many prior regional readings were actually consulted, so a
+    # trace shows whether Memory retrieval happened, not just that the
+    # parameter was passed
+    region_history_checked: int = 0
 
     @property
     def has_risk(self) -> bool:
@@ -80,15 +85,66 @@ def _layer_depth_range(interp: LayerInterpretation, index: int) -> tuple[float, 
     return top, bottom if bottom is not None else float("inf")
 
 
-def flag_risk(interp: LayerInterpretation, region_history: list[LayerInterpretation] | None = None) -> RiskAssessment:
+def _regional_corroboration(
+    interp: LayerInterpretation, region_history: list[LayerInterpretation]
+) -> RiskFlag | None:
+    """Genuine region-relative comparison (Requirement 8), not a fixed
+    global number: does this reading's near-surface low-resistivity
+    anomaly match a pattern already seen elsewhere in the same region?
+
+    This is deliberately narrower than "flag anything unusual for the
+    region" - it only corroborates an anomaly that's already near the
+    leachate/saline range on its own terms, using history to add
+    weight to a signal that already exists, not to invent one from
+    a fixed threshold everywhere the way HYDROCARBON_RESISTIVITY_MIN
+    still does (see that constant's calibration note - this is the
+    real fix Task 7 was meant to enable, applied to the case it maps
+    onto cleanly; a fully region-relative hydrocarbon check would need
+    the same treatment as a follow-on).
+    """
+    current_low_layers = [
+        i
+        for i, r in enumerate(interp.resistivities_ohm_m)
+        if _layer_depth_range(interp, i)[0] < NEAR_SURFACE_DEPTH_M and r < LEACHATE_RESISTIVITY_MAX
+    ]
+    if not current_low_layers or not region_history:
+        return None
+
+    matching_priors = 0
+    for prior in region_history:
+        for i, r in enumerate(prior.resistivities_ohm_m):
+            top, _ = _layer_depth_range(prior, i)
+            if top < NEAR_SURFACE_DEPTH_M and r < LEACHATE_RESISTIVITY_MAX:
+                matching_priors += 1
+                break
+
+    if matching_priors == 0:
+        return None
+    return RiskFlag(
+        signature="regional_corroboration",
+        reason=(
+            f"{matching_priors} of {len(region_history)} prior reading(s) in region "
+            f"'{interp.region}' show a similar near-surface low-resistivity anomaly "
+            "(<{:.0f} ohm-m) - this isn't an isolated reading".format(LEACHATE_RESISTIVITY_MAX)
+        ),
+        severity="high",
+    )
+
+
+def flag_risk(
+    interp: LayerInterpretation, region_history: list[LayerInterpretation] | None = None
+) -> RiskAssessment:
     """Check an interpretation's layers against known risk signatures.
 
     `region_history` (prior interpretations for the same region, from
-    the Memory store) is accepted for the comparative check described
-    in Requirement 8/3 - not yet used to alter flag logic here; wiring
-    it in is Task 7.
+    the Memory store - see agent/memory_store.py) strengthens the
+    leachate/saline signal when a similar anomaly has already appeared
+    nearby (see `_regional_corroboration`). A region with no history
+    (region_history is None or empty) simply skips that check and
+    proceeds normally - not an error (Task 7 acceptance criterion 2).
     """
     assessment = RiskAssessment(station_id=interp.station_id)
+    assessment.region_history_checked = len(region_history) if region_history else 0
 
     # An uncertain interpretation is itself a risk signal - don't let a
     # low-confidence or ambiguous read masquerade as "no risk found."
@@ -165,5 +221,10 @@ def flag_risk(interp: LayerInterpretation, region_history: list[LayerInterpretat
                 severity="medium",
             )
         )
+
+    if region_history:
+        corroboration = _regional_corroboration(interp, region_history)
+        if corroboration is not None:
+            assessment.flags.append(corroboration)
 
     return assessment
