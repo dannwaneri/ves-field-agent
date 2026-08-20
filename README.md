@@ -11,15 +11,18 @@ contamination sites).
 
 ## Status
 
-Tasks 1-9 implemented and validated. Task 10 partially done: Bori (13
-stations) and Etche (8 stations) are fully real, transcribed, and
-validated end-to-end - Etche specifically caught a real classifier bug
-by checking against its own independently-published curve-type labels
-and led to narrowing curve classification's claimed precision (see
-`docs/data_provenance.md`). Choba/Onitsha are real published
-characterizations with synthetic curves calibrated to them, not raw
-transcribed tables. Ogbogoro's paper is confirmed to exist but hasn't
-been reached yet (one fetch attempt failed on DNS).
+Tasks 1-9 implemented and validated. Task 10 mostly done: Bori (13
+stations), Etche (8 stations), and Choba (1 station) are all fully
+real, transcribed, and validated end-to-end - Etche and Choba both
+independently confirm a real classifier calibration finding (see
+`docs/data_provenance.md`): this research community labels curves
+"A-type" loosely (broadly increasing) even when the data has a real
+non-monotonic dip, and the classifier was narrowed to not repeat that
+looseness. Onitsha remains a real published characterization with a
+synthetic curve calibrated to it, not a raw transcribed table.
+Ogbogoro's paper is confirmed to exist but hasn't been reached yet
+(DNS failures on its host; not found in a Downloads-folder check
+either).
 
 Also not yet done, discovered while building Task 9: neither
 `agentcore launch` (real AWS deployment) nor a live Telegram bot has

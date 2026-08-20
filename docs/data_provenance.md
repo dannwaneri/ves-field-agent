@@ -20,13 +20,29 @@ has failed for infrastructure reasons.
 
 ## Real, published, and cited (existence + high-level findings verified; numeric tables not yet extracted)
 
-- **Choba, University of Port Harcourt** — curve type (A) and layer
-  count/lithology (5: topsoil, coarse sand, clay, gravel, conglomerate)
-  are real published findings, from a search-result summary of
-  [Interpretation of Resistivity Data in Identifying Potential Aquifer
-  Horizons at Choba Field, University of Port-Harcourt, Rivers State,
-  Nigeria](https://www.journalijar.com/article/54863/interpretation-of-resistivity-data-in-identifying-potential-aquifer-horizons-at-choba-field-university-of-port-harcourt-rivers-state-nigeria/).
-  Full paper not fetched; AB/2-vs-resistivity numeric table not seen.
+- **Choba, University of Port Harcourt** — **fully transcribed, real
+  data**, promoted out of this section. See
+  `data/real/choba_ves_stations.json`: one station (Lawn Tennis Field,
+  UniPort), the paper's own IP12WIN-inverted layer table - same site
+  and lithology sequence (topsoil, coarse sand, clay, gravel,
+  conglomerate) `choba_synthetic.csv` was calibrated to describe, now
+  with the real numbers instead of an invented table. [Evaluation of
+  Resistivity Data for Delineating Potential Potable Water
+  Accumulation Zone at Choba, Rivers State Nigeria](https://doi.org/10.51244/IJRSI.2025.120700155)
+  (IJRSI, 2025). Cumulative-depth arithmetic checked and reconciles
+  cleanly - no inconsistency found here, unlike Bori/Etche.
+
+  Independently confirms the same "loose A-type labeling" pattern
+  found twice in Etche: the paper's own text states the trend as
+  ℓ1<ℓ2**>**ℓ3<ℓ4<ℓ5 - a real, non-monotonic dip at layer 3 - yet still
+  calls it an "A-type curve" throughout. Third confirmed instance of
+  this research community's loose convention. Our classifier correctly
+  returns "unclassified" for this real sequence (5 layers,
+  non-monotonic, beyond the reliable single-inflection zone) rather
+  than repeating the paper's own loose label.
+  [Original search-summary-only Choba paper](https://www.journalijar.com/article/54863/interpretation-of-resistivity-data-in-identifying-potential-aquifer-horizons-at-choba-field-university-of-port-harcourt-rivers-state-nigeria/)
+  is a separate, still-unfetched source - this new one supersedes it
+  for validation purposes since it has real numbers.
 - **Onitsha dumpsite leachate plume** — the resistivity range used for
   the contamination risk threshold (3.12-8.7 ohm-m in contaminated
   zones, 14.6-44.3 ohm-m in less-affected profiles) is a real reported
@@ -108,11 +124,12 @@ has failed for infrastructure reasons.
 
 ## Not yet available
 
-Bori and Etche are fully transcribed real data now. Choba is still
-only a search-result summary (curve type + layer count, no numeric
-table). Ogbogoro remains unreached - one direct fetch attempt failed
-on DNS; its PDF hasn't been located via an alternate route yet.
-Getting Choba's actual table and Ogbogoro's paper (from the source
-PDFs directly, or from you if you have them) is a prerequisite for
-fully closing Task 10 against all four originally-named sites - two
-out of four are genuinely done, not all four.
+Bori, Etche, and Choba are all fully transcribed real data now.
+Ogbogoro remains unreached - direct fetch attempts on ijesr.org fail
+on DNS from this environment; the user checked their Downloads folder
+for a saved copy and found two other real papers (Etche duplicate,
+and the Choba paper now in this repo) but not Ogbogoro. Its PDF still
+hasn't been located via an alternate route. Getting it (from the
+source, or from the user directly) is the one remaining piece for
+Task 10 against all four originally-named sites - three out of four
+are genuinely done now.
