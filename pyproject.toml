@@ -1,0 +1,20 @@
+[project]
+name = "ves-field-agent"
+version = "0.1.0"
+description = "Turns raw VES field readings into a siting or contamination report, escalating to a human only when the reading is ambiguous or risky."
+requires-python = ">=3.11"
+dependencies = [
+    "strands-agents>=1.0.0",
+    "strands-agents-tools>=0.1.0",
+    "pygimli>=1.6.0",
+    "numpy",
+    "httpx",
+    "bedrock-agentcore>=1.0.0",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]

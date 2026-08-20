@@ -11,31 +11,58 @@ contamination sites).
 
 ## Status
 
-Early build. Implemented and validated so far:
+Tasks 1-8 implemented and validated. Not yet built: Observability
+wiring (Task 9), and full validation against real transcribed datasets
+for all four named sites (Task 10 - Bori is fully real and validated
+end-to-end; Choba/Onitsha are real published characterizations with
+synthetic curves calibrated to them; Ogbogoro/Etche numeric tables
+still need to be pulled from source. See
+[docs/data_provenance.md](docs/data_provenance.md) for the exact
+breakdown).
 
-- **Task 1 — parser** (`tools/parse_readings.py`): CSV -> normalized
+- **Task 1 - parser** (`tools/parse_readings.py`): CSV -> normalized
   readings, malformed rows rejected individually without failing the
   batch.
-- **Task 2 — interpretation** (`tools/interpret_layers.py`): real
+- **Task 2 - interpretation** (`tools/interpret_layers.py`): real
   geoelectric inversion via [pyGIMLi](https://www.pygimli.org/) (not
-  an LLM guess), H/A/K/Q curve classification, and **ambiguity-aware
-  confidence** — when the data doesn't statistically support a stable
-  layer count (a real, documented VES phenomenon called the
-  equivalence/suppression problem), that ambiguity itself lowers
-  confidence rather than being hidden behind a single chosen answer.
-- **Task 3 — risk flagging** (`tools/flag_risk.py`): checks
-  interpreted layers against leachate, saline intrusion, hydrocarbon,
-  and insufficient-aquifer-depth signatures. An unclassifiable curve
-  or ambiguous layer count is itself flagged, not silently passed
-  through as "clean."
-
-Not yet built: the confidence-gated escalation logic (Task 4), report
-drafting (Task 5), Telegram reviewer interface (Task 6), AgentCore
-Memory-backed region history (Task 7), AgentCore Runtime deployment
-(Task 8), Observability wiring (Task 9), and validation against real
-transcribed datasets for all four named sites (Task 10 — see
-[docs/data_provenance.md](docs/data_provenance.md) for exactly what's
-real vs. synthetic right now).
+  an LLM guess), H/A/K/Q curve classification (extended to n-layer
+  curves, e.g. "HKH" for 5 layers), and **ambiguity-aware confidence**
+  - when the data doesn't statistically support a stable layer count
+  (the real, documented VES equivalence/suppression problem), that
+  ambiguity itself lowers confidence rather than being hidden.
+- **Task 3 - risk flagging** (`tools/flag_risk.py`): leachate, saline
+  intrusion, hydrocarbon, and insufficient-aquifer-depth signatures.
+  An unclassifiable curve or ambiguous layer count is itself flagged.
+- **Task 4 - escalation gate** (`agent/escalation_gate.py`):
+  deterministic auto-file/escalate decision, enforced with a
+  token-based guard so a report can't be filed without a real gate
+  decision - verified against a hand-built (forged) decision.
+- **Task 5 - report drafting** (`tools/draft_report.py`): the only
+  place a report gets produced, strictly through the gate or an
+  explicit reviewer approval. Rejection produces a re-survey flag,
+  never a report.
+- **Task 6 - Telegram reviewer interface**
+  (`agent/telegram_review.py`): escalation message + Approve/Reject
+  keyboard, callback parsing feeds straight into Task 5's
+  `ReviewerDecision`. The actual Telegram HTTP call is real,
+  deployable code, untested against a live bot (no token available in
+  this environment).
+- **Task 7 - region history** (`agent/memory_store.py`): local
+  JSON-backed now, same interface Amazon Bedrock AgentCore Memory
+  would expose in production. Wired into `flag_risk` as genuine
+  region-relative comparison ("this matches N prior readings nearby"),
+  not another fixed global number.
+- **Task 8 - AgentCore Runtime deployment** (`app.py`): wraps the
+  pipeline in `BedrockAgentCoreApp`. Deliberate design choice: the
+  escalation gate and report drafting are plain orchestration code in
+  the entrypoint, not agent tools the model could call, skip, or be
+  prompted around - Requirement 6 says that logic must be "enforced in
+  code, not left to the model's judgment alone," so it isn't exposed
+  to the model at all. Validated locally (multi-station batch,
+  cross-station region-history isolation confirmed); actual `agentcore
+  launch` deployment needs AWS Bedrock access this environment doesn't
+  currently have working (same account/quota issue as the sibling
+  perk-pilot project).
 
 ## Why this needs real computation, not an LLM guessing numbers
 
@@ -56,15 +83,32 @@ guesswork, and folds that into the confidence score. See
 ```bash
 python -m venv .venv
 .venv/Scripts/activate   # or source .venv/bin/activate on macOS/Linux
-pip install strands-agents strands-agents-tools pygimli numpy
+pip install -e .
 ```
 
 ## Run the current pipeline
 
 ```bash
-PYTHONPATH=src python scripts/generate_fixtures.py   # regenerate sample CSVs
-PYTHONPATH=src python scripts/validate_pipeline.py    # parse -> interpret -> flag_risk
+python scripts/generate_fixtures.py   # regenerate synthetic sample CSVs
+python scripts/validate_pipeline.py   # parse -> interpret -> flag_risk (Tasks 1-3)
+python scripts/validate_bori_real.py  # same, against the real Bori dataset
+python scripts/validate_task5.py      # report drafting outcomes
+python scripts/validate_task6.py      # Telegram message/callback loop
+python scripts/validate_task7.py      # region history / corroboration
+python scripts/validate_task8.py      # multi-station Runtime entrypoint core
 ```
+
+## Deploying to AgentCore Runtime
+
+```bash
+pip install bedrock-agentcore-starter-toolkit
+agentcore configure -e app.py
+agentcore launch
+```
+
+Needs AWS credentials with Bedrock model access enabled - not yet
+verified against a live deployment in this repo's history (see
+Status above).
 
 ## License
 
