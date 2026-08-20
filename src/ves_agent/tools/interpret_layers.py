@@ -58,20 +58,38 @@ _TRIPLET_LABELS = {
 def _classify_curve_type(resistivities: list[float]) -> str:
     """Classify a sounding curve from its layer resistivity sequence.
 
-    3-layer case uses the standard H/A/K/Q convention directly (see
-    _TRIPLET_LABELS). For n > 3 layers, this chains the same 3-layer
-    rule across every consecutive overlapping triplet and concatenates
-    the letters - e.g. a 5-layer curve becomes something like "HKH",
-    the standard way multi-layer curve types are named in the
-    literature (not a fixed lookup table - it falls out of applying
-    the 3-layer rule to every sliding window of layers).
+    Revised after real ground-truth testing (see interpret_layers'
+    calibration history): the first fix here mechanically chained the
+    3-layer H/A/K/Q rule across every consecutive triplet for n>3
+    layers (e.g. "HKH" for 5 layers). That fixed the Bori
+    always-unclassified gap, but testing against real Etche data - 8
+    stations with the source paper's OWN independently-assigned curve
+    types - showed only 1/8 matched. Worse, checking the mismatches
+    against the paper's prose (not just its tables) found the source
+    itself is inconsistent: Odufor's own text admits "the third layer
+    has a resistivity value greater than the fourth layer" - a real
+    decrease - while its summary table still calls the curve "A"
+    (monotonic). Real practitioners in this literature classify by
+    holistic/visual match against a small set of master curve shapes,
+    not by mechanically chaining every layer-to-layer comparison - and
+    they're not perfectly rigorous about it either.
 
-    First build tested this with only the bare 3-layer case and left
-    everything with more layers falling through to "unclassified" -
-    validating against real published multi-layer field data (13 Bori
-    stations, all 4-6 layers) caught that every single one came back
-    unclassified, which isn't a real ambiguity signal, it's a coverage
-    gap. Fixed here.
+    Rather than chase an algorithm that reproduces sometimes
+    self-contradictory human judgment, this is scoped to what's
+    actually reliable:
+      - Fully monotonic (all up or all down), any layer count -> A/Q.
+        This matched real data cleanly (Egwi, Ulakwo).
+      - Exactly one inflection (<=4 layers, one direction change) ->
+        the standard 2-letter H/A/K/Q chain. This is genuinely
+        established nomenclature and matched real data (Okehi).
+      - More than one inflection (>4 layers, non-monotonic) ->
+        "unclassified". Not a coverage gap this time - deliberately
+        not claiming a specific multi-letter type for curves where
+        even the standard nomenclature runs out and published papers
+        disagree with their own numbers. See
+        interpret_geoelectric_layers - this correctly lowers
+        confidence and routes toward escalation instead of asserting
+        false precision.
     """
     if len(resistivities) < 3:
         return "unclassified"
@@ -80,14 +98,23 @@ def _classify_curve_type(resistivities: list[float]) -> str:
     for i in range(len(resistivities) - 1):
         directions.append("up" if resistivities[i + 1] > resistivities[i] else "down")
 
+    if all(d == "up" for d in directions):
+        return "A"
+    if all(d == "down" for d in directions):
+        return "Q"
+
+    if len(resistivities) > 4:
+        return "unclassified"  # more than one inflection - see docstring
+
+    # exactly one inflection (<=4 layers): chain the 2 overlapping
+    # direction-pair windows into the standard 2-letter code, e.g.
+    # directions=[up,down,up] -> windows (up,down)=K, (down,up)=H -> "KH"
     labels = []
     for i in range(len(directions) - 1):
-        window = (directions[i], directions[i + 1])
-        label = _TRIPLET_LABELS.get(window)
+        label = _TRIPLET_LABELS.get((directions[i], directions[i + 1]))
         if label is None:
-            return "unclassified"  # defensive; every up/down pair is covered above
+            return "unclassified"
         labels.append(label)
-
     return "".join(labels)
 
 

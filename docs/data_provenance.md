@@ -55,13 +55,43 @@ has failed for infrastructure reasons.
   (Kenpoly sec school field / BMGS bori field have swapped values
   between its p.3 and p.7 tables) - resolved using the Figure 2 panel
   captions as authoritative, flagged in the data file, not hidden.
-- **Etche** — real paper confirmed to exist, with a real finding from
-  a search-result summary of [Groundwater exploration using vertical
-  electrical sounding techniques in parts of Etche Local Government
-  Area of Rivers State, Nigeria](https://gjeta.com/content/groundwater-exploration-using-vertical-electrical-sounding-techniques-parts-etche-local):
-  resistivity trend 228.7-5872 ohm-m, described as an overall increase,
-  6 layers (silt, fine sand, medium sand, silty sand, fine sand, medium
-  sand). Full paper not fetched; numeric table not seen.
+- **Etche** — **fully transcribed, real data**, promoted out of this
+  section. See `data/real/etche_ves_stations.json`: 8 stations, each
+  with the paper's own ID Interpex-inverted layer table plus its own
+  assigned curve type (A or KH). [Groundwater exploration using
+  vertical electrical sounding techniques in parts of Etche Local
+  Government Area of Rivers State, Nigeria](https://doi.org/10.30574/gjeta.2022.11.1.0070)
+  (CC BY 4.0, Global Journal of Engineering and Technology Advances,
+  2022). Checked cumulative-depth arithmetic for every station -
+  several rows don't reconcile against their own printed thicknesses
+  (documented per-station in the JSON, not corrected - guessing the
+  "right" number would be fabrication).
+
+  **This dataset also caught a real modeling bug and then reshaped how
+  curve classification works.** Testing our classifier against these
+  8 stations' own independently-assigned curve types (real ground
+  truth, not something we invented) got only 1/8 matches at first. The
+  investigation found two separate problems, not one: (1) our
+  mechanical "chain every 3-layer window" rule doesn't match how these
+  papers actually assign curve-type labels for >4-layer curves, and
+  (2) at least one source paper contradicts its own data - Odufor's
+  prose explicitly admits "the third layer has a resistivity value
+  greater than the fourth layer" (a real decrease) while its own
+  summary table still calls the curve "A" (monotonic). Real
+  practitioners here classify by holistic shape-matching, not
+  rigorous mechanical rules, and aren't perfectly consistent about it
+  either. `interpret_layers.py`'s classifier was narrowed to only
+  claim precision where it's actually earned: monotonic curves (any
+  layer count) and single-inflection curves (<=4 layers, matching
+  standard nomenclature) get a real label; anything with more than
+  one inflection beyond 4 layers now returns "unclassified" rather
+  than an invented multi-letter type - 3/8 exact matches after the
+  fix, and the 5 remaining mismatches are the ones where the source
+  paper's own label doesn't cleanly follow from its own numbers
+  either. This also changed Bori's results: auto-file rate dropped
+  from 13/13 to 3/13, because most of those stations' >4-layer curves
+  were being confidently mislabeled before, not genuinely well
+  classified.
 
 ## Synthetic, calibrated to real characterizations
 
@@ -78,11 +108,11 @@ has failed for infrastructure reasons.
 
 ## Not yet available
 
-None of the four sites (Choba, Ogbogoro, Bori, Etche) have their real
-numeric AB/2-vs-resistivity tables in this repo yet - only
-high-level, search-summarized findings for three of them (Choba,
-Etche) and bare confirmation-of-existence for the fourth (Ogbogoro).
-Getting actual transcribed tables (from the source PDFs directly, or
-from you if you have them) is a prerequisite for Task 10 (validation
-against transcribed datasets) - don't claim that task is satisfied by
-anything in this repo as of this commit.
+Bori and Etche are fully transcribed real data now. Choba is still
+only a search-result summary (curve type + layer count, no numeric
+table). Ogbogoro remains unreached - one direct fetch attempt failed
+on DNS; its PDF hasn't been located via an alternate route yet.
+Getting Choba's actual table and Ogbogoro's paper (from the source
+PDFs directly, or from you if you have them) is a prerequisite for
+fully closing Task 10 against all four originally-named sites - two
+out of four are genuinely done, not all four.
