@@ -47,21 +47,31 @@ class LayerInterpretation:
     fit_quality_note: str
 
 
+_TRIPLET_LABELS = {
+    ("down", "up"): "H",  # low layer sandwiched - common aquifer signature
+    ("up", "up"): "A",  # resistivity increases with depth
+    ("up", "down"): "K",  # high layer sandwiched
+    ("down", "down"): "Q",  # resistivity decreases with depth
+}
+
+
 def _classify_curve_type(resistivities: list[float]) -> str:
     """Classify a sounding curve from its layer resistivity sequence.
 
-    Standard geoelectric convention for a 3-layer sequence
-    (rho1, rho2, rho3):
-        H: rho1 > rho2 < rho3   (low layer sandwiched - common aquifer signature)
-        A: rho1 < rho2 < rho3   (resistivity increases with depth)
-        K: rho1 < rho2 > rho3   (high layer sandwiched)
-        Q: rho1 > rho2 > rho3   (resistivity decreases with depth)
-    For more than 3 layers, classify pairwise (H-K, A-K, etc. as the
-    literature does) by concatenating the up/down pattern between
-    consecutive layers; if the pattern doesn't reduce to a known type,
-    report "unclassified" rather than force one - this is a deliberate
-    escalation trigger (Requirement 5 / edge case: curve doesn't match
-    a known type cleanly).
+    3-layer case uses the standard H/A/K/Q convention directly (see
+    _TRIPLET_LABELS). For n > 3 layers, this chains the same 3-layer
+    rule across every consecutive overlapping triplet and concatenates
+    the letters - e.g. a 5-layer curve becomes something like "HKH",
+    the standard way multi-layer curve types are named in the
+    literature (not a fixed lookup table - it falls out of applying
+    the 3-layer rule to every sliding window of layers).
+
+    First build tested this with only the bare 3-layer case and left
+    everything with more layers falling through to "unclassified" -
+    validating against real published multi-layer field data (13 Bori
+    stations, all 4-6 layers) caught that every single one came back
+    unclassified, which isn't a real ambiguity signal, it's a coverage
+    gap. Fixed here.
     """
     if len(resistivities) < 3:
         return "unclassified"
@@ -70,16 +80,15 @@ def _classify_curve_type(resistivities: list[float]) -> str:
     for i in range(len(resistivities) - 1):
         directions.append("up" if resistivities[i + 1] > resistivities[i] else "down")
 
-    pattern = tuple(directions)
-    if pattern == ("down", "up"):
-        return "H"
-    if pattern == ("up", "up"):
-        return "A"
-    if pattern == ("up", "down"):
-        return "K"
-    if pattern == ("down", "down"):
-        return "Q"
-    return "unclassified"
+    labels = []
+    for i in range(len(directions) - 1):
+        window = (directions[i], directions[i + 1])
+        label = _TRIPLET_LABELS.get(window)
+        if label is None:
+            return "unclassified"  # defensive; every up/down pair is covered above
+        labels.append(label)
+
+    return "".join(labels)
 
 
 def _confidence_from_chi2(chi2: float) -> float:
