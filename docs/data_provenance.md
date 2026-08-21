@@ -126,10 +126,36 @@ has failed for infrastructure reasons.
 
 Bori, Etche, and Choba are all fully transcribed real data now.
 Ogbogoro remains unreached - direct fetch attempts on ijesr.org fail
-on DNS from this environment; the user checked their Downloads folder
-for a saved copy and found two other real papers (Etche duplicate,
-and the Choba paper now in this repo) but not Ogbogoro. Its PDF still
-hasn't been located via an alternate route. Getting it (from the
-source, or from the user directly) is the one remaining piece for
-Task 10 against all four originally-named sites - three out of four
-are genuinely done now.
+on DNS from this environment, and the domain didn't work from the
+user's own browser either, suggesting it may simply be down rather
+than blocked from this environment specifically. The user checked
+their Downloads folder for a saved copy and found two other real
+papers (an Etche duplicate, and the Choba paper now in this repo) but
+not Ogbogoro.
+
+**Three substitute candidates were found and deliberately rejected**,
+rather than silently swapped in under Ogbogoro's name:
+- A 10-station Ekiti State groundwater VES survey (WJARR-2022-0817) -
+  real, well-formatted, CC BY 4.0, but basement-complex terrain, not
+  the Niger Delta sedimentary geology (Benin Formation) the other
+  three sites share. Would have broken regional consistency in the
+  risk thresholds.
+- A 12-station Obubra, Cross River State dumpsite/leachate VES survey
+  (WJARR-2022-1222) - real, contamination-relevant, and notably
+  contains genuine multi-letter curve-type ground truth (HKH, HAK,
+  QHK, QHA) that could further stress-test the classifier. Rejected
+  anyway: it's a different sedimentary basin (Asu River Group) from a
+  neighboring but distinct state, not a Niger Delta / Rivers State
+  site. Flagged here as a real option for a future, explicitly-labeled
+  bonus/out-of-region validation pass - not folded in now.
+- A Lokoja, Kogi State building-foundation resistivity-imaging study
+  (GJETA-2024-0120) - wrong domain entirely (2D imaging for structural
+  foundations, not VES groundwater siting) and wrong geology (basement
+  complex). Not usable for this project regardless of region.
+
+Getting the actual Ogbogoro paper (from the source, or from the user
+directly) remains the one way to close Task 10 against all four
+originally-named sites. Decision, made explicitly rather than by
+default: three out of four real Niger Delta sites, cleanly documented,
+is the final state for this pass - not diluted with an out-of-region
+substitute just to reach four.
