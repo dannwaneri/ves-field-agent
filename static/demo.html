@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>VES Field Interpretation Agent — live demo</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --bg2: #1e293b;
+    --panel: #131c30;
+    --border: #27324a;
+    --text: #e2e8f0;
+    --muted: #93a3b8;
+    --accent: #60a5fa;
+    --good: #4ade80;
+    --warn: #f87171;
+    --tool: #fbbf24;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: linear-gradient(160deg, var(--bg), var(--bg2));
+    color: var(--text);
+    font-family: -apple-system, "Segoe UI", Roboto, sans-serif;
+    padding: 48px 64px 96px;
+  }
+  .badge {
+    display: inline-block;
+    font-size: 13px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+    font-weight: 600;
+    margin-bottom: 10px;
+  }
+  h1 { font-size: 32px; margin: 0 0 8px; }
+  .problem {
+    font-size: 17px;
+    color: var(--muted);
+    max-width: 780px;
+    line-height: 1.5;
+    margin: 0 0 40px;
+  }
+  .scene {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 28px 32px;
+    margin-bottom: 32px;
+  }
+  .scene h2 {
+    font-size: 18px;
+    margin: 0 0 6px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .scene .step-num {
+    background: var(--accent);
+    color: #0b1220;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .scene .caption {
+    color: var(--muted);
+    font-size: 14px;
+    margin: 0 0 18px;
+  }
+  .data-box {
+    background: #0b1220;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 18px;
+    font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+    font-size: 13px;
+    color: #cbd5e1;
+    white-space: pre-wrap;
+    max-height: 160px;
+    overflow-y: auto;
+    margin-bottom: 18px;
+  }
+  button.run {
+    background: var(--accent);
+    color: #0b1220;
+    border: none;
+    font-weight: 700;
+    font-size: 15px;
+    padding: 12px 22px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  button.run:disabled { opacity: 0.5; cursor: default; }
+  .trace {
+    margin-top: 22px;
+    background: #0b1220;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 20px;
+    font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+    font-size: 13.5px;
+    line-height: 1.8;
+    min-height: 40px;
+    display: none;
+  }
+  .trace.visible { display: block; }
+  .step-line { opacity: 0; transform: translateY(4px); transition: opacity 0.35s ease, transform 0.35s ease; }
+  .step-line.shown { opacity: 1; transform: translateY(0); }
+  .step-label { color: var(--tool); }
+  .tool-line { color: var(--tool); }
+  .step-value { color: var(--text); }
+  .flag-line { color: var(--warn); }
+  .good-line { color: var(--good); }
+  .code-label {
+    color: var(--muted);
+    font-size: 11px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    margin-top: 4px;
+  }
+  .llm-label {
+    color: var(--tool);
+    font-size: 11px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px dashed var(--border);
+  }
+  .final-text {
+    color: var(--text);
+    white-space: pre-wrap;
+    margin-top: 8px;
+  }
+  .stack-note {
+    margin-top: 40px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 13px;
+  }
+</style>
+</head>
+<body>
+  <div class="badge">VES Field Interpretation Agent — Good Neighbor track</div>
+  <h1>VES Field Interpretation Agent</h1>
+  <p class="problem">
+    Communities near dumpsites and industrial areas depend on getting a new water well right the
+    first time — sink it in the wrong spot and it can draw straight from a contamination plume.
+    This agent reads the field measurements a driller or NGO worker actually takes, checks what's
+    really underground, and refuses to guess when the signs look risky — it holds the case for a
+    human geologist to check instead of quietly filing a report that could put people at risk.
+    Only after that safety check does it explain the result in plain language, for the person who
+    actually has to act on it — not a specialist.
+  </p>
+
+  <div class="scene" id="scene-submit">
+    <h2><span class="step-num">1</span> A field worker's messy notes, not clean CSV</h2>
+    <p class="caption">Real published measurements from a Nigerian dumpsite - written the way a field worker actually would, not as a spreadsheet. A Strands agent has to find and structure every reading before anything else can happen.</p>
+    <div class="data-box" id="notes-preview"></div>
+    <button class="run" id="run-submit">Extract &amp; check the site</button>
+    <div class="trace" id="trace-submit"></div>
+  </div>
+
+  <div class="scene" id="scene-review">
+    <h2><span class="step-num">2</span> A geologist checks the flagged case</h2>
+    <p class="caption">Same shape a Telegram Approve tap would produce - the exact moment a human confirms it's actually safe to act on. Nothing gets filed for the community until that happens.</p>
+    <div class="data-box" id="review-preview"></div>
+    <button class="run" id="run-review" disabled>Approve &amp; file report</button>
+    <div class="trace" id="trace-review"></div>
+  </div>
+
+  <div class="stack-note">Strands Agents SDK &middot; Amazon Bedrock (Claude Haiku 4.5) &middot; two real LLM calls - one reads messy field input, one explains the result in plain English - the safety decision in between is deterministic code, not the model's word</div>
+
+<script>
+const FIELD_NOTES = `Site visit notes - dumpsite station ONI-DUMP-1, Onitsha-dumpsite region.
+
+Ran the sounding out in stages, standard half-Schlumberger setup (MN/2 about
+a third of AB/2 each time):
+
+  - close in at 1m spacing: reading came back 6.89 ohm-m
+  - pushed out to 3m: 12.31
+  - out further to 6m spacing, MN/2 2m: 24.2 ohm-m
+  - 10m out (MN/2 ~3.3m): 36.9
+  - 20m spacing, MN/2 about 6.7m: 63.32 ohm-m
+  - last one, 40m out (MN/2 13.3m): 107.34
+
+Ground was noticeably wet near the dump edge. Otherwise clear conditions,
+no equipment issues.`;
+
+document.getElementById('notes-preview').textContent = FIELD_NOTES;
+document.getElementById('review-preview').textContent =
+  'callback_data: "approve:ONI-DUMP-1"\nreviewer_id: "geo-daniel"\nnote: "confirmed leachate, proceed with re-siting recommendation"';
+
+function addStep(traceEl, cls, text) {
+  const el = document.createElement('div');
+  el.className = `step-line ${cls}`;
+  el.textContent = text;
+  traceEl.appendChild(el);
+  requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('shown')));
+  return el;
+}
+
+function wait(ms) { return new Promise((r) => setTimeout(r, ms)); }
+
+document.getElementById('run-submit').addEventListener('click', async (e) => {
+  e.target.disabled = true;
+  const traceEl = document.getElementById('trace-submit');
+  traceEl.classList.add('visible');
+  traceEl.innerHTML = '';
+
+  addStep(traceEl, 'llm-label', 'LLM CALL (Strands + Bedrock) - extracting structure from free-form notes');
+  await wait(200);
+
+  const res = await fetch('/submit-notes-stream', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ field_notes: FIELD_NOTES }),
+  });
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buf = '';
+  let argsLine = null;
+  let argsBuf = '';
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += decoder.decode(value, { stream: true });
+    const parts = buf.split('\n\n');
+    buf = parts.pop();
+    for (const part of parts) {
+      if (!part.startsWith('data: ')) continue;
+      const evt = JSON.parse(part.slice(6));
+
+      if (evt.type === 'tool_start') {
+        addStep(traceEl, 'tool-line', `🔧 calling ${evt.name}(`);
+        argsLine = document.createElement('div');
+        argsLine.className = 'step-line shown';
+        argsLine.style.color = '#94a3b8';
+        traceEl.appendChild(argsLine);
+        argsBuf = '';
+      } else if (evt.type === 'tool_input_delta') {
+        argsBuf += evt.delta;
+        if (argsLine) argsLine.textContent = argsBuf;
+      } else if (evt.type === 'parsed') {
+        await wait(200);
+        addStep(traceEl, 'good-line', `✓ extracted ${evt.stations_found} station(s), ${evt.rows_rejected.length} row(s) rejected by validation`);
+        await wait(300);
+        addStep(traceEl, 'code-label', 'DETERMINISTIC CODE FROM HERE - same validator typed CSV uses');
+      } else if (evt.type === 'pipeline_result') {
+        const r = evt.result.results[0];
+        await wait(400);
+        addStep(traceEl, 'step-line', `interpret_geoelectric_layers → curve type ${r.curve_type}, confidence ${r.confidence}`);
+        await wait(500);
+        if (r.gate_decision === 'escalate') {
+          addStep(traceEl, 'flag-line', `evaluate_gate → ESCALATE: ${r.gate_reason}`);
+        } else {
+          addStep(traceEl, 'good-line', `evaluate_gate → auto_file: ${r.gate_reason}`);
+        }
+        await wait(500);
+        if (r.escalation_message) {
+          // escalation_message is our own backend-generated Telegram-HTML
+          // (see telegram_review.py's build_escalation_message), not
+          // user input - safe to render as HTML
+          const pre = document.createElement('div');
+          pre.className = 'final-text step-line';
+          pre.innerHTML = r.escalation_message;
+          traceEl.appendChild(pre);
+          requestAnimationFrame(() => requestAnimationFrame(() => pre.classList.add('shown')));
+        }
+        document.getElementById('run-review').disabled = false;
+      } else if (evt.type === 'done') {
+        traceEl.classList.add('stream-done');
+      }
+    }
+  }
+});
+
+document.getElementById('run-review').addEventListener('click', async (e) => {
+  e.target.disabled = true;
+  const traceEl = document.getElementById('trace-review');
+  traceEl.classList.add('visible');
+  traceEl.innerHTML = '';
+
+  const res = await fetch('/reviewer-callback-stream', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      callback_data: 'approve:ONI-DUMP-1',
+      reviewer_id: 'geo-daniel',
+      note: 'confirmed leachate, proceed with re-siting recommendation',
+    }),
+  });
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buf = '';
+  let finalLine = null;
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += decoder.decode(value, { stream: true });
+    const parts = buf.split('\n\n');
+    buf = parts.pop();
+    for (const part of parts) {
+      if (!part.startsWith('data: ')) continue;
+      const evt = JSON.parse(part.slice(6));
+      if (evt.type === 'filed') {
+        addStep(traceEl, 'code-label', 'DETERMINISTIC CODE - report filed');
+        await wait(200);
+        addStep(traceEl, 'good-line', `human_reviewed=${evt.human_reviewed} · confidence=${evt.confidence}`);
+        if (evt.risk_flag_signatures.length) {
+          addStep(traceEl, 'flag-line', `risk flags: ${evt.risk_flag_signatures.join(', ')}`);
+        }
+        await wait(400);
+        addStep(traceEl, 'llm-label', 'LLM CALL (Strands + Bedrock) - narrating the filed result');
+      } else if (evt.type === 'text_delta') {
+        if (!finalLine) {
+          finalLine = document.createElement('div');
+          finalLine.className = 'final-text step-line shown';
+          traceEl.appendChild(finalLine);
+        }
+        finalLine.textContent += evt.delta;
+      } else if (evt.type === 'done') {
+        traceEl.classList.add('stream-done');
+      } else if (evt.type === 'not_filed' || evt.type === 'error') {
+        addStep(traceEl, 'flag-line', JSON.stringify(evt));
+        traceEl.classList.add('stream-done');
+      }
+    }
+  }
+});
+</script>
+</body>
+</html>
