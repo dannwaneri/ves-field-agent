@@ -3,12 +3,16 @@
 Design decision worth stating explicitly: the escalation gate and
 report drafting are NOT exposed as agent tools the model could call,
 skip, or be prompted around. Requirement 6 says that logic must be
-"enforced in code, not left to the model's judgment alone" - so this
-entrypoint runs parse -> interpret -> flag_risk -> region history ->
-gate -> draft_report as plain deterministic orchestration code. All of
-that is real, testable code with no LLM in the loop at all, which is a
-stronger reading of Requirement 6 than routing it through an agent
-tool and hoping the model behaves.
+"enforced in code, not left to the model's judgment alone" - so
+interpret -> flag_risk -> region history -> gate -> draft_report always
+runs as plain deterministic orchestration code (process_parsed_readings
+below), regardless of which of the two input paths feeds it. The
+csv_text path has zero LLM involvement anywhere. The field_notes path
+does call a Strands agent, but only to extract structured rows from
+free-form text (parse_field_notes.py) - that output is independently
+re-validated by the same deterministic parser the csv_text path uses,
+never trusted directly, so the actual siting decision is still made by
+code the model cannot talk its way around.
 
 Observability (Task 9): AgentCore's auto-instrumentation (ADOT, see
 requirements.txt) traces Strands/boto3 calls automatically once
@@ -19,9 +23,10 @@ reason") is specifically about *this* code's reasoning - the gate
 decision, the risk flags, the confidence - so it needs its own spans,
 added explicitly below, not inherited from auto-instrumentation.
 
-Two entrypoint paths, routed by payload shape (AgentCore Runtime
+Three entrypoint paths, routed by payload shape (AgentCore Runtime
 serves one entrypoint handler; see module-level ROUTING note):
-  - {"csv_text": "..."}                          -> submit new readings
+  - {"csv_text": "..."}                          -> submit new readings (typed CSV)
+  - {"field_notes": "..."}                       -> submit new readings (free-form text)
   - {"reviewer_callback_data": "...", "reviewer_id": "..."} -> reviewer tap
 """
 from __future__ import annotations
@@ -33,24 +38,27 @@ from ves_agent.agent.escalation_gate import evaluate_gate
 from ves_agent.agent.memory_store import get_region_history, save_interpretation
 from ves_agent.agent.pending_store import clear_pending, load_pending, save_pending
 from ves_agent.agent.telegram_review import build_escalation_message, build_reviewer_decision
-from ves_agent.tools.draft_report import draft_siting_report
+from ves_agent.tools.draft_report import Report, draft_siting_report
 from ves_agent.tools.flag_risk import flag_risk
 from ves_agent.tools.interpret_layers import interpret_geoelectric_layers
-from ves_agent.tools.parse_readings import parse_ves_csv
+from ves_agent.tools.parse_field_notes import parse_field_notes
+from ves_agent.tools.parse_readings import ParseResult, parse_ves_csv
+from ves_agent.tools.summarize_report import summarize_report
 
 app = BedrockAgentCoreApp()
 tracer = trace.get_tracer("ves_field_agent")
 
 
-def process_reading_csv(csv_text: str) -> dict:
-    """The deterministic core: one CSV payload in, one result per
-    station out. No LLM call required for this path (Requirement 6).
-    Each station's result is independently retrievable after the fact
-    (acceptance criterion 2) since it's a plain returned dict, not
-    state held only in a chat session.
+def process_parsed_readings(parsed: ParseResult) -> dict:
+    """The deterministic core: already-parsed readings in, one result
+    per station out. No LLM call in this function at all (Requirement
+    6) - whether `parsed` came from typed CSV or from the field-notes
+    extractor upstream, everything from here on is identical,
+    deterministic code. Each station's result is independently
+    retrievable after the fact (acceptance criterion 2) since it's a
+    plain returned dict, not state held only in a chat session.
     """
-    with tracer.start_as_current_span("process_reading_csv") as batch_span:
-        parsed = parse_ves_csv(csv_text)
+    with tracer.start_as_current_span("process_parsed_readings") as batch_span:
         batch_span.set_attribute("ves.rows_rejected", len(parsed.rejected_rows))
         batch_span.set_attribute("ves.stations_found", len(parsed.readings))
         results = []
@@ -95,6 +103,13 @@ def process_reading_csv(csv_text: str) -> dict:
                 }
                 if type(outcome).__name__ == "PendingReview":
                     station_result["escalation_message"] = build_escalation_message(interp, risk, gate)
+                if isinstance(outcome, Report):
+                    # Only ever narrates an already-filed report - see
+                    # summarize_report.py's own docstring for why this
+                    # is deliberately non-authoritative, unlike the
+                    # field-notes extraction upstream of this function.
+                    with tracer.start_as_current_span("summarize_report"):
+                        station_result["plain_summary"] = summarize_report(outcome)
                 results.append(station_result)
 
         return {
@@ -102,6 +117,26 @@ def process_reading_csv(csv_text: str) -> dict:
             "rows_rejected": parsed.rejected_rows,
             "results": results,
         }
+
+
+def process_reading_csv(csv_text: str) -> dict:
+    """Typed-CSV entrypoint - no LLM call in this path at all."""
+    return process_parsed_readings(parse_ves_csv(csv_text))
+
+
+def process_field_notes(notes_text: str) -> dict:
+    """Free-form field-notes entrypoint. The one place a Strands agent
+    determines what gets interpreted, not just narrates a result - see
+    parse_field_notes.py's own docstring for why this is still
+    Requirement-6-safe (every extracted row is independently
+    re-validated by the same deterministic parser typed CSV goes
+    through; nothing the model proposes is trusted directly).
+    """
+    with tracer.start_as_current_span("parse_field_notes") as span:
+        parsed = parse_field_notes(notes_text)
+        span.set_attribute("ves.stations_found", len(parsed.readings))
+        span.set_attribute("ves.rows_rejected", len(parsed.rejected_rows))
+    return process_parsed_readings(parsed)
 
 
 def process_reviewer_callback(callback_data: str, reviewer_id: str, note: str = "") -> dict:
@@ -128,12 +163,16 @@ def process_reviewer_callback(callback_data: str, reviewer_id: str, note: str = 
         span.set_attribute("ves.outcome_type", type(outcome).__name__)
         clear_pending(station_id)
 
-        return {
+        result = {
             "station_id": station_id,
             "outcome_type": type(outcome).__name__,
             "reviewer_id": reviewer_id,
             "approved": decision.approved,
         }
+        if isinstance(outcome, Report):
+            with tracer.start_as_current_span("summarize_report"):
+                result["plain_summary"] = summarize_report(outcome)
+        return result
 
 
 @app.entrypoint
@@ -151,9 +190,17 @@ async def agent_invocation(payload: dict):
         )
         return
 
+    if "field_notes" in payload:
+        notes_text = payload.get("field_notes", "")
+        if not notes_text.strip():
+            yield {"error": "'field_notes' must be non-empty"}
+            return
+        yield process_field_notes(notes_text)
+        return
+
     csv_text = payload.get("csv_text", "")
     if not csv_text.strip():
-        yield {"error": "payload must include non-empty 'csv_text' or 'reviewer_callback_data'"}
+        yield {"error": "payload must include non-empty 'csv_text', 'field_notes', or 'reviewer_callback_data'"}
         return
     yield process_reading_csv(csv_text)
 
